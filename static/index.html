@@ -4,8 +4,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Outlook 邮件工作台</title>
-    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20260601-3" />
-    <link rel="stylesheet" href="styles.css?v=20260603-1" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20260607-5" />
+    <link rel="stylesheet" href="styles.css?v=20260607-5" />
   </head>
   <body>
     <main class="mail-app">
@@ -19,6 +19,8 @@
             <strong>添加邮箱</strong>
           </button>
         </header>
+
+        <nav id="account-group-rail" class="account-group-rail" aria-label="邮箱分组"></nav>
 
         <div class="search-box account-search-box">
           <input id="account-search" type="search" placeholder="搜索邮箱" autocomplete="off" />
@@ -132,6 +134,11 @@
             密码字段只是兼容原始账号格式的占位，不参与登录校验，可以任意填写。
           </p>
         </div>
+        <fieldset class="account-group-field" aria-label="加入分组">
+          <legend>加入分组</legend>
+          <div id="account-group-options" class="account-group-options"></div>
+          <p>默认保持无分组；选择 1/2/3 后，本次添加的邮箱会在列表左上侧显示分组标记。</p>
+        </fieldset>
         <textarea
           id="account-input"
           spellcheck="false"
@@ -181,6 +188,6 @@
     </aside>
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
-    <script src="app.js?v=20260603-1"></script>
+    <script src="app.js?v=20260607-5"></script>
   </body>
 </html>

@@ -639,6 +639,238 @@ h1,
   position: relative;
 }
 
+.account-group-rail {
+  position: absolute;
+  top: 84px;
+  left: 206px;
+  z-index: 55;
+  width: 38px;
+  height: 38px;
+  overflow: visible;
+  pointer-events: auto;
+}
+
+.account-group-rail.open {
+  z-index: 75;
+}
+
+.account-group-rail::before {
+  content: none;
+}
+
+.account-group-launcher,
+.account-group-fan-button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+  pointer-events: auto;
+  box-shadow:
+    0 14px 32px rgba(67, 91, 58, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.64);
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
+  backdrop-filter: blur(14px) saturate(1.08);
+  transition:
+    background-color var(--ease),
+    border-color var(--ease),
+    color var(--ease),
+    box-shadow var(--ease),
+    transform var(--ease);
+}
+
+.account-group-launcher {
+  position: absolute;
+  inset: 0;
+}
+
+.account-group-launcher svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.account-group-launcher em {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  display: grid;
+  min-width: 18px;
+  height: 18px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 10px;
+  font-style: normal;
+}
+
+.account-group-fan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.account-group-fan-button {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(0, 0) scale(0.72);
+  transition:
+    opacity 190ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color var(--ease),
+    border-color var(--ease),
+    color var(--ease),
+    box-shadow var(--ease);
+  transition-delay: 0ms;
+}
+
+.account-group-rail.open .account-group-fan-button {
+  opacity: 1;
+  transform: translate(var(--fan-x), var(--fan-y)) scale(1);
+  transition-delay: var(--fan-delay);
+  pointer-events: auto;
+}
+
+.account-group-launcher:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 76%, transparent);
+  transform: translateY(-1px);
+}
+
+.account-group-rail.open .account-group-launcher {
+  transform: scale(0.96);
+}
+
+.account-group-rail.open .account-group-fan-button:hover {
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 76%, transparent);
+  transform: translate(var(--fan-x), var(--fan-y)) scale(1.06);
+}
+
+.account-group-launcher.active,
+.account-group-fan-button.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow:
+    0 10px 24px color-mix(in srgb, var(--accent) 28%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.account-group-fan-button[data-account-group-add] {
+  border-style: dashed;
+  color: var(--text);
+  font-size: 18px;
+}
+
+.account-group-context-menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 4;
+  display: grid;
+  gap: 5px;
+  width: 132px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  box-shadow:
+    0 20px 44px rgba(67, 91, 58, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(16px) saturate(1.08);
+  backdrop-filter: blur(16px) saturate(1.08);
+  pointer-events: auto;
+  transform: translate(calc(var(--context-x) + 34px), calc(var(--context-y) + 32px));
+}
+
+.account-group-context-menu strong {
+  padding: 2px 7px 4px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.account-group-context-menu button {
+  min-height: 30px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0 9px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.account-group-context-menu button:hover,
+.account-group-context-menu button:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--accent-soft) 78%, transparent);
+}
+
+.account-group-context-menu .danger {
+  color: var(--red);
+}
+
+.account-group-context-menu.rename-mode {
+  width: 178px;
+}
+
+.account-group-context-menu form {
+  display: grid;
+  gap: 7px;
+}
+
+.account-group-context-menu label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.account-group-context-menu input {
+  min-height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 11px;
+  padding: 0 9px;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  color: var(--text);
+  outline: none;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.account-group-context-menu input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.account-group-context-menu form button {
+  justify-content: center;
+  background: var(--accent);
+  color: #ffffff;
+  text-align: center;
+}
+
 .search-box input,
 .message-search input,
 .account-tools select,
@@ -1205,6 +1437,10 @@ h1,
   display: grid;
 }
 
+.account-card.group-assign-open .account-menu {
+  min-width: 168px;
+}
+
 .account-menu button {
   display: flex;
   align-items: center;
@@ -1226,6 +1462,41 @@ h1,
 
 .account-menu button.danger {
   color: var(--red);
+}
+
+.account-menu-groups {
+  display: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface-subtle) 72%, transparent);
+}
+
+.account-card.group-assign-open .account-menu-groups {
+  display: grid;
+}
+
+.account-menu-groups button {
+  justify-content: center;
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.account-menu-groups button:first-child {
+  grid-column: span 2;
+}
+
+.account-menu-groups button.active {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
 }
 
 .account-menu svg {
@@ -1791,7 +2062,7 @@ h1,
   width: min(1000px, calc(100vw - 72px));
   min-height: min(640px, calc(100vh - 96px));
   display: grid;
-  grid-template-rows: auto auto minmax(260px, 1fr) auto auto;
+  grid-template-rows: auto auto auto minmax(240px, 1fr) auto auto;
   gap: 14px;
   padding: 28px;
 }
@@ -1858,6 +2129,86 @@ h1,
   color: var(--text);
   font-family: "SF Mono", "Cascadia Code", Consolas, monospace;
   font-size: 12px;
+}
+
+.account-group-field {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 70%, transparent);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--surface-subtle) 72%, transparent);
+}
+
+.account-group-field legend {
+  padding: 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.account-group-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-group-option {
+  position: relative;
+  display: inline-flex;
+}
+
+.account-group-option input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+}
+
+.account-group-option span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  min-height: 32px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  padding: 0 14px;
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background-color var(--ease),
+    border-color var(--ease),
+    color var(--ease),
+    box-shadow var(--ease),
+    transform var(--ease);
+}
+
+.account-group-option input:focus-visible + span {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.account-group-option input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.account-group-option:hover span {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.account-group-field p {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.45;
 }
 
 .modal-panel textarea {
@@ -3809,6 +4160,8 @@ html[data-theme="accessible"] .toolbar-button,
 html[data-theme="accessible"] .ghost,
 html[data-theme="accessible"] .storage-clear,
 html[data-theme="accessible"] .folder-tab,
+html[data-theme="accessible"] .account-group-launcher,
+html[data-theme="accessible"] .account-group-fan-button,
 html[data-theme="accessible"] .load-more,
 html[data-theme="accessible"] .trust-check,
 html[data-theme="accessible"] .mini-action,
@@ -3929,6 +4282,8 @@ html[data-theme="biophilic"] .toolbar-button,
 html[data-theme="biophilic"] .ghost,
 html[data-theme="biophilic"] .storage-clear,
 html[data-theme="biophilic"] .folder-tab,
+html[data-theme="biophilic"] .account-group-launcher,
+html[data-theme="biophilic"] .account-group-fan-button,
 html[data-theme="biophilic"] .load-more,
 html[data-theme="biophilic"] .trust-check,
 html[data-theme="biophilic"] .mini-action,
@@ -3941,6 +4296,8 @@ html[data-theme="biophilic"] .status {
 
 html[data-theme="biophilic"] .theme-toggle-button:hover,
 html[data-theme="biophilic"] .folder-tab:hover,
+html[data-theme="biophilic"] .account-group-launcher:hover,
+html[data-theme="biophilic"] .account-group-fan-button:hover,
 html[data-theme="biophilic"] #fetch-button:hover,
 html[data-theme="biophilic"] .load-more:hover {
   filter: brightness(1.03);
@@ -3951,6 +4308,8 @@ html[data-theme="biophilic"] .theme-menu-item.active,
 html[data-theme="biophilic"] .add-account-trigger,
 html[data-theme="biophilic"] #fetch-button,
 html[data-theme="biophilic"] .folder-tab.active,
+html[data-theme="biophilic"] .account-group-launcher.active,
+html[data-theme="biophilic"] .account-group-fan-button.active,
 html[data-theme="biophilic"] .modal-actions button[type="submit"],
 html[data-theme="biophilic"] .select-option.selected {
   background: #3f7d3a;
@@ -3999,6 +4358,8 @@ html[data-theme="biophilic"] .message-head p .summary-current-email {
 .toolbar-button,
 .tool-action,
 .storage-clear,
+.account-group-launcher:not(.active),
+.account-group-fan-button:not(.active),
 .folder-tab:not(.active),
 .load-more,
 .blank-card,

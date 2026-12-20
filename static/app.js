@@ -8,6 +8,11 @@ const state = {
   showSource: false,
   visibleByAccount: {},
   accountSort: "createdDesc",
+  accountGroups: ["1", "2", "3"],
+  accountGroupFilter: "",
+  accountGroupMenuOpen: false,
+  accountGroupContextGroup: "",
+  accountGroupContextMode: "menu",
   messageSearch: "",
 };
 
@@ -41,6 +46,8 @@ const accountInput = document.querySelector("#account-input");
 const accountInputCheck = document.querySelector("#account-input-check");
 const accountSearch = document.querySelector("#account-search");
 const accountSearchClear = document.querySelector("#account-search-clear");
+const accountGroupOptions = document.querySelector("#account-group-options");
+const accountGroupRail = document.querySelector("#account-group-rail");
 const accountList = document.querySelector("#account-list");
 const accountModal = document.querySelector("#account-modal");
 const confirmModal = document.querySelector("#confirm-modal");
@@ -79,6 +86,7 @@ const adminEntryPassword = document.querySelector("#admin-entry-password");
 const adminEntryStatus = document.querySelector("#admin-entry-status");
 const API_BASE = window.location.protocol === "file:" ? "http://127.0.0.1:8765" : "";
 const ACCOUNT_SORT_VALUES = new Set(["emailAsc", "emailDesc", "createdDesc", "createdAsc"]);
+const DEFAULT_ACCOUNT_GROUPS = ["1", "2", "3"];
 const MAIL_SCOPE_LABELS = {
   all: "全部邮件",
   nonjunk: "非垃圾邮件",
@@ -225,13 +233,20 @@ function updatePointerPosition(event) {
 function loadSavedState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    const savedGroups = Array.isArray(saved.accountGroups) ? saved.accountGroups : DEFAULT_ACCOUNT_GROUPS;
+    state.accountGroups = normalizeAccountGroups(savedGroups);
     state.accounts = Array.isArray(saved.accounts) ? saved.accounts.map(normalizeSavedAccount) : [];
+    state.accountGroups = normalizeAccountGroups([
+      ...state.accountGroups,
+      ...state.accounts.map((account) => account.group),
+    ]);
     state.messages = [];
     state.selectedAccountId = state.accounts[0]?.id || null;
     state.selectedMessageKey = null;
     state.filter = "all";
     state.mailScope = "nonjunk";
     state.accountSort = "createdDesc";
+    state.accountGroupFilter = "";
     state.visibleByAccount = {};
     state.messageSearch = "";
     state.accounts.forEach((account) => {
@@ -239,6 +254,7 @@ function loadSavedState() {
       account.source = account.source || "";
       account.error = account.error || "";
       account.errorDetails = account.errorDetails || "";
+      account.group = normalizeAccountGroup(account.group);
       account.count = Number(account.count || 0);
       account.hasMore = false;
       account.nextLink = "";
@@ -262,6 +278,7 @@ function loadSavedState() {
 function saveState() {
   const payload = {
     accounts: state.accounts.map(serializeAccountForStorage),
+    accountGroups: normalizeAccountGroups(state.accountGroups),
     savedAt: new Date().toISOString(),
   };
   localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -276,6 +293,7 @@ function normalizeSavedAccount(account) {
     source: "",
     error: "",
     errorDetails: "",
+    group: normalizeAccountGroup(account.group),
     count: 0,
     hasMore: false,
     nextLink: "",
@@ -290,6 +308,7 @@ function serializeAccountForStorage(account) {
     id: account.id,
     email: account.email,
     raw: account.raw,
+    group: normalizeAccountGroup(account.group),
     lastReadAt: account.lastReadAt || "",
     createdAt: account.createdAt || "",
   };
@@ -345,6 +364,9 @@ function clearSavedState() {
   state.filter = "all";
   state.mailScope = "nonjunk";
   state.accountSort = "createdDesc";
+  state.accountGroups = [...DEFAULT_ACCOUNT_GROUPS];
+  state.accountGroupFilter = "";
+  state.accountGroupMenuOpen = false;
   state.visibleByAccount = {};
   sortSelect.value = state.accountSort;
   topSelect.value = "10";
@@ -367,7 +389,7 @@ function deleteAccount(accountId) {
   delete state.visibleByAccount[accountId];
 
   if (state.selectedAccountId === accountId) {
-    state.selectedAccountId = state.accounts[0]?.id || null;
+    state.selectedAccountId = getVisibleAccounts()[0]?.id || null;
     state.selectedMessageKey = null;
   } else if (state.selectedMessageKey) {
     const selectedStillExists = state.messages.some((message) => message.key === state.selectedMessageKey);
@@ -400,6 +422,282 @@ function normalizeAccountSort(value) {
     return "createdDesc";
   }
   return ACCOUNT_SORT_VALUES.has(value) ? value : "createdDesc";
+}
+
+function normalizeAccountGroup(value) {
+  const group = String(value || "").trim();
+  if (!group) {
+    return "";
+  }
+  return group.slice(0, 12);
+}
+
+function normalizeAccountGroups(groups = []) {
+  const result = [];
+  groups.forEach((item) => {
+    const group = normalizeAccountGroup(item);
+    if (group && !result.includes(group)) {
+      result.push(group);
+    }
+  });
+  return result;
+}
+
+function getAccountGroups() {
+  return normalizeAccountGroups([
+    ...state.accountGroups,
+    ...state.accounts.map((account) => account.group),
+  ]);
+}
+
+function getAccountGroupInputs() {
+  return document.querySelectorAll('input[name="account-group"]');
+}
+
+function getSelectedAccountGroup() {
+  const selected = [...getAccountGroupInputs()].find((input) => input.checked);
+  return normalizeAccountGroup(selected?.value);
+}
+
+function setSelectedAccountGroup(value = "") {
+  const group = normalizeAccountGroup(value);
+  getAccountGroupInputs().forEach((input) => {
+    input.checked = input.value === group;
+  });
+}
+
+function renderAccountGroupOptions(selectedValue = getSelectedAccountGroup()) {
+  if (!accountGroupOptions) {
+    return;
+  }
+  const selected = normalizeAccountGroup(selectedValue);
+  const options = [
+    { value: "", label: "无分组" },
+    ...getAccountGroups().map((group) => ({ value: group, label: group })),
+  ];
+  accountGroupOptions.innerHTML = options.map((option) => `
+    <label class="account-group-option">
+      <input type="radio" name="account-group" value="${escapeHtml(option.value)}" ${option.value === selected ? "checked" : ""} />
+      <span>${escapeHtml(option.label)}</span>
+    </label>
+  `).join("");
+}
+
+function getGroupAccountCount(group) {
+  return state.accounts.filter((account) => normalizeAccountGroup(account.group) === group).length;
+}
+
+function getAccountGroupFanPosition(index, total) {
+  const columns = Math.min(7, Math.max(1, total));
+  const row = Math.floor(index / columns);
+  const rowStart = row * columns;
+  const rowLength = Math.min(columns, total - rowStart);
+  const column = index - rowStart;
+  const gap = 36;
+  const x = Math.round((column - (rowLength - 1) / 2) * gap);
+  const y = row === 0 ? -48 : 28 + (row - 1) * 36;
+  return [x, y];
+}
+
+function closeAccountGroupContextMenu() {
+  state.accountGroupContextGroup = "";
+  state.accountGroupContextMode = "menu";
+}
+
+function openAccountGroupContextMenu(group) {
+  const normalized = normalizeAccountGroup(group);
+  if (!normalized) {
+    return;
+  }
+  state.accountGroupMenuOpen = true;
+  state.accountGroupContextGroup = normalized;
+  state.accountGroupContextMode = "menu";
+  renderAccountGroupRail();
+}
+
+function openAccountGroupRename(group) {
+  const normalized = normalizeAccountGroup(group);
+  if (!normalized) {
+    return;
+  }
+  state.accountGroupMenuOpen = true;
+  state.accountGroupContextGroup = normalized;
+  state.accountGroupContextMode = "rename";
+  renderAccountGroupRail();
+  window.setTimeout(() => {
+    const input = accountGroupRail?.querySelector("[data-account-group-rename-input]");
+    input?.focus();
+    input?.select();
+  }, 0);
+}
+
+function renameAccountGroup(oldGroup, nextGroup) {
+  const source = normalizeAccountGroup(oldGroup);
+  const target = normalizeAccountGroup(nextGroup);
+  if (!source) {
+    return;
+  }
+  if (!target) {
+    showToast("分组名不能为空");
+    openAccountGroupRename(source);
+    return;
+  }
+  if (source === target) {
+    closeAccountGroupContextMenu();
+    renderAccountGroupRail();
+    return;
+  }
+  if (getAccountGroups().some((group) => group === target)) {
+    showToast("分组名已存在");
+    openAccountGroupRename(source);
+    return;
+  }
+  state.accountGroups = normalizeAccountGroups(
+    state.accountGroups.map((group) => (normalizeAccountGroup(group) === source ? target : group))
+  );
+  state.accounts.forEach((account) => {
+    if (normalizeAccountGroup(account.group) === source) {
+      account.group = target;
+    }
+  });
+  if (state.accountGroupFilter === source) {
+    state.accountGroupFilter = target;
+  }
+  closeAccountGroupContextMenu();
+  saveState();
+  render();
+  showToast(`已重命名为 ${target}`);
+}
+
+function deleteAccountGroup(group) {
+  const normalized = normalizeAccountGroup(group);
+  if (!normalized) {
+    return;
+  }
+  state.accountGroups = normalizeAccountGroups(
+    state.accountGroups.filter((item) => normalizeAccountGroup(item) !== normalized)
+  );
+  state.accounts.forEach((account) => {
+    if (normalizeAccountGroup(account.group) === normalized) {
+      account.group = "";
+    }
+  });
+  if (state.accountGroupFilter === normalized) {
+    state.accountGroupFilter = "";
+    const accounts = getVisibleAccounts();
+    state.selectedAccountId = accounts[0]?.id || null;
+    state.selectedMessageKey = null;
+  }
+  closeAccountGroupContextMenu();
+  saveState();
+  render();
+  showToast(`已删除分组 ${normalized}`);
+}
+
+function setAccountGroupFilter(value = "") {
+  state.accountGroupFilter = normalizeAccountGroup(value);
+  state.accountGroupMenuOpen = false;
+  closeAccountGroupContextMenu();
+  const accounts = getVisibleAccounts();
+  if (!accounts.some((account) => account.id === state.selectedAccountId)) {
+    state.selectedAccountId = accounts[0]?.id || null;
+    state.selectedMessageKey = null;
+  }
+  render();
+  showToast(state.accountGroupFilter ? `已切换到分组 ${state.accountGroupFilter}` : "已显示全部邮箱");
+}
+
+function renderAccountGroupRail() {
+  if (!accountGroupRail) {
+    return;
+  }
+  const groups = getAccountGroups();
+  const active = normalizeAccountGroup(state.accountGroupFilter);
+  const items = [
+    { type: "filter", value: "", label: "全部", title: "显示全部邮箱" },
+    ...groups.map((group) => ({
+      type: "filter",
+      value: group,
+      label: group,
+      title: `分组 ${group}，${getGroupAccountCount(group)} 个邮箱`,
+    })),
+    { type: "add", value: "", label: "+", title: "添加分组" },
+  ];
+  const total = items.length;
+  const fan = items.map((item, index) => {
+    const isActive = item.type === "filter" && active === item.value;
+    const canManage = item.type === "filter" && item.value;
+    const [x, y] = getAccountGroupFanPosition(index, total);
+    return `<button class="account-group-fan-button ${isActive ? "active" : ""}" type="button" ${item.type === "add" ? "data-account-group-add" : `data-account-group-filter="${escapeHtml(item.value)}"`} ${canManage ? `data-account-group-manage="${escapeHtml(item.value)}"` : ""} title="${escapeHtml(item.title)}" style="--fan-x: ${x}px; --fan-y: ${y}px; --fan-delay: ${index * 24}ms" aria-pressed="${isActive ? "true" : "false"}">
+      <span>${escapeHtml(item.label)}</span>
+    </button>`;
+  }).join("");
+  const contextGroup = normalizeAccountGroup(state.accountGroupContextGroup);
+  const contextIndex = items.findIndex((item) => item.type === "filter" && item.value === contextGroup);
+  const [contextX, contextY] = contextIndex >= 0 ? getAccountGroupFanPosition(contextIndex, total) : [0, 0];
+  const contextMenu = contextGroup
+    ? `<div class="account-group-context-menu ${state.accountGroupContextMode === "rename" ? "rename-mode" : ""}" style="--context-x: ${contextX}px; --context-y: ${contextY}px" role="menu" aria-label="分组 ${escapeHtml(contextGroup)} 操作">
+        ${state.accountGroupContextMode === "rename"
+          ? `<form data-account-group-rename-form data-account-group-context="${escapeHtml(contextGroup)}">
+              <label>重命名分组</label>
+              <input data-account-group-rename-input name="groupName" maxlength="12" value="${escapeHtml(contextGroup)}" autocomplete="off" />
+              <button type="submit">确认</button>
+            </form>`
+          : `<strong>分组 ${escapeHtml(contextGroup)}</strong>
+              <button type="button" role="menuitem" data-account-group-rename="${escapeHtml(contextGroup)}">重命名</button>
+              <button class="danger" type="button" role="menuitem" data-account-group-delete="${escapeHtml(contextGroup)}">删除分组</button>`}
+      </div>`
+    : "";
+  accountGroupRail.classList.toggle("open", state.accountGroupMenuOpen);
+  accountGroupRail.innerHTML = `
+    <button class="account-group-launcher ${active ? "active" : ""}" type="button" data-account-group-toggle title="${active ? `当前分组 ${escapeHtml(active)}` : "邮箱分组"}" aria-expanded="${state.accountGroupMenuOpen ? "true" : "false"}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"></path><path d="M8 12h8"></path><path d="M10 17h4"></path></svg>
+      ${active ? `<em>${escapeHtml(active)}</em>` : ""}
+    </button>
+    <div class="account-group-fan" aria-label="分组筛选">${fan}</div>
+    ${contextMenu}
+  `;
+}
+
+function toggleAccountGroupMenu() {
+  state.accountGroupMenuOpen = !state.accountGroupMenuOpen;
+  closeAccountGroupContextMenu();
+  renderAccountGroupRail();
+}
+
+function createNextAccountGroupName() {
+  const numbers = getAccountGroups()
+    .map((group) => Number(group))
+    .filter((number) => Number.isInteger(number) && number > 0);
+  return String(Math.max(0, ...numbers) + 1);
+}
+
+function addAccountGroup() {
+  const group = createNextAccountGroupName();
+  state.accountGroups = normalizeAccountGroups([...state.accountGroups, group]);
+  state.accountGroupFilter = group;
+  state.accountGroupMenuOpen = true;
+  closeAccountGroupContextMenu();
+  saveState();
+  render();
+  showToast(`已添加分组 ${group}`);
+}
+
+function assignAccountGroup(account, value) {
+  const group = normalizeAccountGroup(value);
+  account.group = group;
+  if (group) {
+    state.accountGroups = normalizeAccountGroups([...state.accountGroups, group]);
+  }
+  if (state.accountGroupFilter && group !== state.accountGroupFilter) {
+    const visibleAccounts = getVisibleAccounts();
+    state.selectedAccountId = visibleAccounts[0]?.id || null;
+    state.selectedMessageKey = null;
+  }
+  saveState();
+  closeAccountMenus();
+  render();
+  showToast(group ? `已加入分组 ${group}` : "已移出分组");
 }
 
 function normalizeMailScope(value) {
@@ -809,6 +1107,7 @@ function closeCustomSelects() {
 function closeAccountMenus() {
   document.querySelectorAll(".account-card.menu-open").forEach((card) => {
     card.classList.remove("menu-open");
+    card.classList.remove("group-assign-open");
     card.querySelector("[data-account-menu-toggle]")?.setAttribute("aria-expanded", "false");
   });
 }
@@ -827,6 +1126,8 @@ function toggleAccountMenu(toggle) {
 function openAccountModal() {
   accountModal.classList.add("open");
   accountModal.setAttribute("aria-hidden", "false");
+  renderAccountGroupOptions();
+  setSelectedAccountGroup();
   renderAccountInputCheck();
   window.setTimeout(() => accountInput.focus(), 30);
 }
@@ -853,16 +1154,24 @@ function closeConfirmModal() {
 }
 
 async function addAccountsFromInput() {
-  const result = addAccountsFromLines(accountInput.value.split(/\r?\n/));
+  const group = getSelectedAccountGroup();
+  const result = addAccountsFromLines(accountInput.value.split(/\r?\n/), {
+    group,
+  });
 
   accountInput.value = "";
+  setSelectedAccountGroup();
+  if (result.addedAccounts.length && group) {
+    state.accountGroupFilter = group;
+  }
   closeAccountModal();
   render();
   showAddAccountsResult(result);
 }
 
-function addAccountsFromLines(rawLines) {
+function addAccountsFromLines(rawLines, options = {}) {
   const lines = rawLines.map((line) => String(line || "").trim());
+  const group = normalizeAccountGroup(options.group);
   const addedAccounts = [];
   const failures = [];
   for (const [index, line] of lines.entries()) {
@@ -888,6 +1197,7 @@ function addAccountsFromLines(rawLines) {
       source: "",
       error: "",
       errorDetails: "",
+      group,
       count: 0,
       hasMore: false,
       nextLink: "",
@@ -1253,9 +1563,13 @@ function compareMessageTimeDesc(left, right) {
 
 function getVisibleAccounts() {
   const query = accountSearch.value.trim().toLowerCase();
-  const accounts = query
-    ? state.accounts.filter((account) => account.email.toLowerCase().includes(query))
+  const group = normalizeAccountGroup(state.accountGroupFilter);
+  const scopedAccounts = group
+    ? state.accounts.filter((account) => normalizeAccountGroup(account.group) === group)
     : [...state.accounts];
+  const accounts = query
+    ? scopedAccounts.filter((account) => account.email.toLowerCase().includes(query))
+    : scopedAccounts;
   return accounts.sort(compareAccounts);
 }
 
@@ -1406,13 +1720,27 @@ async function copyText(value, message = "已复制") {
   showToast(message);
 }
 
+function renderAccountMenuGroupButtons(account) {
+  const current = normalizeAccountGroup(account.group);
+  const options = [
+    { value: "", label: "无分组" },
+    ...getAccountGroups().map((group) => ({ value: group, label: group })),
+  ];
+  return options.map((option) => `
+    <button class="${option.value === current ? "active" : ""}" type="button" role="menuitemradio" aria-checked="${option.value === current ? "true" : "false"}" data-account-group-assign="${escapeHtml(option.value)}">
+      <span>${escapeHtml(option.label)}</span>
+    </button>
+  `).join("");
+}
+
 function renderAccounts() {
   const accounts = getVisibleAccounts();
   if (!accounts.length) {
+    const group = normalizeAccountGroup(state.accountGroupFilter);
     accountList.innerHTML = `
       <div class="blank-card">
-        <strong>暂无邮箱</strong>
-        <span>点击左上角“添加邮箱”开始。</span>
+        <strong>${group ? `分组 ${escapeHtml(group)} 暂无邮箱` : "暂无邮箱"}</strong>
+        <span>${group ? "添加邮箱时选择这个分组后会显示在这里。" : "点击左上角“添加邮箱”开始。"}</span>
       </div>
     `;
     return;
@@ -1444,6 +1772,13 @@ function renderAccounts() {
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7a4 4 0 1 0-3.1 3.9L4 18.8V22h3.2l1.1-1.1V18h2.9l1.2-1.2v-2.9l2.7-2.7A4 4 0 0 0 15 7z"></path><path d="M16.5 7.5h.01"></path></svg>
                 <span>复制令牌</span>
               </button>
+              <button type="button" role="menuitem" data-account-action="toggle-group-assign">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14"></path><path d="M8 12h8"></path><path d="M10 17h4"></path></svg>
+                <span>加入分组</span>
+              </button>
+              <span class="account-menu-groups" role="group" aria-label="选择邮箱分组">
+                ${renderAccountMenuGroupButtons(account)}
+              </span>
               <button class="danger" type="button" role="menuitem" data-account-action="delete-account">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v5"></path><path d="M14 11v5"></path></svg>
                 <span>删除邮箱</span>
@@ -1648,6 +1983,7 @@ function renderMarkdownLite(value) {
 }
 
 function render() {
+  renderAccountGroupRail();
   renderAccounts();
   renderMessages();
   renderDetail();
@@ -1678,6 +2014,9 @@ document.addEventListener("keydown", (event) => {
     closeThemeMenu();
     closeAccountMenus();
     closeAdminPopover();
+    state.accountGroupMenuOpen = false;
+    closeAccountGroupContextMenu();
+    renderAccountGroupRail();
   }
   if (event.key === "Escape" && accountModal.classList.contains("open")) {
     closeAccountModal();
@@ -1699,6 +2038,11 @@ document.addEventListener("click", (event) => {
   }
   if (!event.target.closest("#admin-entry")) {
     closeAdminPopover();
+  }
+  if (!event.target.closest("#account-group-rail")) {
+    state.accountGroupMenuOpen = false;
+    closeAccountGroupContextMenu();
+    renderAccountGroupRail();
   }
 });
 
@@ -1722,6 +2066,64 @@ accountSearchClear?.addEventListener("click", () => {
   accountSearch.value = "";
   renderAccounts();
   accountSearch.focus();
+});
+
+accountGroupRail?.addEventListener("pointerdown", (event) => {
+  event.stopPropagation();
+});
+
+accountGroupRail?.addEventListener("click", (event) => {
+  const renameButton = event.target.closest("[data-account-group-rename]");
+  if (renameButton) {
+    event.stopPropagation();
+    openAccountGroupRename(renameButton.dataset.accountGroupRename || "");
+    return;
+  }
+  const deleteButton = event.target.closest("[data-account-group-delete]");
+  if (deleteButton) {
+    event.stopPropagation();
+    deleteAccountGroup(deleteButton.dataset.accountGroupDelete || "");
+    return;
+  }
+  const toggle = event.target.closest("[data-account-group-toggle]");
+  if (toggle) {
+    event.stopPropagation();
+    toggleAccountGroupMenu();
+    return;
+  }
+  const addButton = event.target.closest("[data-account-group-add]");
+  if (addButton) {
+    event.stopPropagation();
+    addAccountGroup();
+    return;
+  }
+  const button = event.target.closest("[data-account-group-filter]");
+  if (!button) {
+    return;
+  }
+  event.stopPropagation();
+  setAccountGroupFilter(button.dataset.accountGroupFilter || "");
+});
+
+accountGroupRail?.addEventListener("contextmenu", (event) => {
+  const button = event.target.closest("[data-account-group-manage]");
+  if (!button) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  openAccountGroupContextMenu(button.dataset.accountGroupManage || "");
+});
+
+accountGroupRail?.addEventListener("submit", (event) => {
+  const form = event.target.closest("[data-account-group-rename-form]");
+  if (!form) {
+    return;
+  }
+  event.preventDefault();
+  event.stopPropagation();
+  const input = form.querySelector("[data-account-group-rename-input]");
+  renameAccountGroup(form.dataset.accountGroupContext || "", input?.value || "");
 });
 
 messageSearch?.addEventListener("input", () => {
@@ -1778,6 +2180,18 @@ accountList.addEventListener("click", async (event) => {
   }
 
   const action = event.target.closest("[data-account-action]");
+  const groupAssign = event.target.closest("[data-account-group-assign]");
+  if (groupAssign) {
+    event.preventDefault();
+    event.stopPropagation();
+    const card = groupAssign.closest(".account-card");
+    const account = state.accounts.find((item) => item.id === card?.dataset.accountId);
+    if (!account) {
+      return;
+    }
+    assignAccountGroup(account, groupAssign.dataset.accountGroupAssign || "");
+    return;
+  }
   if (action) {
     event.preventDefault();
     event.stopPropagation();
@@ -1794,6 +2208,11 @@ accountList.addEventListener("click", async (event) => {
     if (action.dataset.accountAction === "copy-token") {
       await copyText(account.raw, "已复制邮箱令牌");
       closeAccountMenus();
+      return;
+    }
+    if (action.dataset.accountAction === "toggle-group-assign") {
+      const card = action.closest(".account-card");
+      card?.classList.toggle("group-assign-open");
       return;
     }
     if (action.dataset.accountAction === "delete-account") {
